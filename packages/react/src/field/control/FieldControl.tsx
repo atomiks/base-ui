@@ -72,6 +72,7 @@ export const FieldControl = React.forwardRef(function FieldControl(
   const id = useLabelableId({ id: idProp });
 
   const isControlled = value !== undefined;
+  const initialValue = validityData.initialValue ?? '';
   // The DOM value is always a string, so dirty comparisons must serialize the controlled value.
   const serializedValue = value == null ? undefined : String(value);
 
@@ -99,7 +100,7 @@ export const FieldControl = React.forwardRef(function FieldControl(
     }
 
     clearErrors(name);
-    setDirty(serializedValue !== (validityData.initialValue ?? ''));
+    setDirty(serializedValue !== initialValue);
 
     validation.change(serializedValue);
   });
@@ -132,7 +133,7 @@ export const FieldControl = React.forwardRef(function FieldControl(
           }
 
           // `validation.change` reads `markedDirtyRef`, so update dirty before validating.
-          setDirty(inputValue !== (validityData.initialValue ?? ''));
+          setDirty(inputValue !== initialValue);
           setFilled(inputValue !== '');
 
           // Workaround for https://github.com/react/react/issues/9023
@@ -161,7 +162,7 @@ export const FieldControl = React.forwardRef(function FieldControl(
                 if (
                   nextValue !== undefined &&
                   nextValue !== inputValue &&
-                  nextValue !== (validityData.initialValue ?? '')
+                  nextValue !== initialValue
                 ) {
                   validation.commit(nextValue);
                 }
@@ -170,12 +171,10 @@ export const FieldControl = React.forwardRef(function FieldControl(
           }
         },
         onKeyDown(event) {
-          if (event.currentTarget.tagName === 'INPUT' && event.key === 'Enter') {
+          const input = event.currentTarget;
+          if (input.tagName === 'INPUT' && event.key === 'Enter') {
             setTouched(true);
-            const value = event.currentTarget.value;
-            const form = event.currentTarget.form;
-            if (form && form === formElementRef.current && !event.defaultPrevented) {
-              const input = event.currentTarget;
+            if (input.form && input.form === formElementRef.current && !event.defaultPrevented) {
               const submitCount = submitCountRef.current;
 
               // Implicit submission runs after keydown. Fall back unless Form handles it first.
@@ -185,7 +184,7 @@ export const FieldControl = React.forwardRef(function FieldControl(
                 }
               });
             } else {
-              validation.commit(value);
+              validation.commit(input.value);
             }
           }
         },
