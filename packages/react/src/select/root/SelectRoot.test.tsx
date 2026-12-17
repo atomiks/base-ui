@@ -5331,6 +5331,54 @@ describe('<Select.Root />', () => {
       });
     });
 
+    it.each([
+      { name: 'only the unselected items move', items: ['a', 'c', 'b'], expected: 'b' },
+      { name: 'the selected item also moves', items: ['b', 'a', 'c'], expected: 'b' },
+      { name: 'the focused item is replaced', items: ['a', 'x', 'c'], expected: 'x' },
+    ])('focuses, highlights and commits $expected when $name', async ({ items, expected }) => {
+      const onValueChange = vi.fn();
+
+      function Test({ options }: { options: string[] }) {
+        return (
+          <Select.Root defaultValue="a" onValueChange={onValueChange}>
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  {options.map((option) => (
+                    <Select.Item key={option} value={option}>
+                      {option}
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<Test options={['a', 'b', 'c']} />);
+      await act(async () => screen.getByRole('combobox').focus());
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => expect(screen.getByRole('option', { name: 'a' })).toHaveFocus());
+      await user.keyboard('{ArrowDown}');
+      const b = screen.getByRole('option', { name: 'b' });
+      expect(b).toHaveFocus();
+      expect(b).toHaveAttribute('data-highlighted');
+
+      await setProps({ options: items });
+      await act(() => waitSingleFrame());
+      expect(screen.getAllByRole('option').map((item) => item.textContent)).toEqual(items);
+      const option = screen.getByRole('option', { name: expected });
+      expect(option).toHaveFocus();
+      expect(option).toHaveAttribute('data-highlighted');
+      expect(onValueChange).not.toHaveBeenCalled();
+      await user.keyboard('{Enter}');
+      expect(onValueChange.mock.calls[0][0]).toBe(expected);
+    });
+
     it('keeps the value when the items are only reordered', async () => {
       if (reactMajor <= 18) {
         ignoreActWarnings();

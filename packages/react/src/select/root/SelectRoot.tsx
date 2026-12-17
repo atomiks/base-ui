@@ -5,6 +5,8 @@ import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useOnFirstRender } from '@base-ui/utils/useOnFirstRender';
 import { usePreviousValue } from '@base-ui/utils/usePreviousValue';
 import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
+import { ownerDocument } from '@base-ui/utils/owner';
+import { activeElement } from '@base-ui/utils/shadowDom';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -373,6 +375,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   useIsoLayoutEffect(() => store.context.syncHighlight(), [activeIndex, store]);
 
   const navigationSelectedIndex = filterable && !navigateFromSelected ? null : selectedIndex;
+  const selectedItemRef = React.useRef<HTMLElement | null>(null);
 
   const listNavigation = useListNavigation(store, {
     enabled: !disabled,
@@ -389,6 +392,21 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     allowEscape,
     resetOnPointerLeave,
     onNavigate(nextActiveIndex, event) {
+      // The same selected option can move after the user navigated elsewhere. Keep the
+      // highlight on the surviving focused option that the positioner just reindexed.
+      if (!event && !filterable) {
+        const item = nextActiveIndex === null ? null : listRef.current[nextActiveIndex];
+        if (
+          item &&
+          item === selectedItemRef.current &&
+          activeIndex !== null &&
+          activeElement(ownerDocument(item)) === listRef.current[activeIndex]
+        ) {
+          return;
+        }
+        selectedItemRef.current = item;
+      }
+
       // Retain the highlight while transitioning out.
       if (nextActiveIndex === null && !open) {
         return;

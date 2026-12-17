@@ -2,6 +2,8 @@
 import * as React from 'react';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { inertValue } from '@base-ui/utils/inertValue';
+import { ownerDocument } from '@base-ui/utils/owner';
+import { activeElement } from '@base-ui/utils/shadowDom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useSelectRootContext, useSelectSelectionContext } from '../root/SelectRootContext';
@@ -187,6 +189,23 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
         store.update({ itemValues, selectionAnchor: value });
       } else if (itemsChanged) {
         setItemValues(itemValues);
+      }
+
+      // DOM focus follows a keyed option across a reorder. Move its highlight with it
+      // before reporting the item at the new index.
+      const { activeIndex } = store.state;
+      if (elementsChanged && !filterable && open && activeIndex !== null) {
+        const previousItem = previousElements[activeIndex];
+        const activeItem = map.get(previousItem);
+        if (activeItem) {
+          store.set('activeIndex', activeItem.index);
+        } else if (previousItem) {
+          // Firefox and WebKit can drop focus without a focusout event on removal.
+          const doc = ownerDocument(previousItem);
+          if (activeElement(doc) === doc.body) {
+            store.context.listRef.current[activeIndex]?.focus({ preventScroll: true });
+          }
+        }
       }
       store.context.syncHighlight();
 
